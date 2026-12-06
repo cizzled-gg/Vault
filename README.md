@@ -1,216 +1,172 @@
-# Vault
+# Get your own private vault from this template
 
-A private, **client-side encrypted** vault that runs as a plain static website (GitHub Pages, Cloudflare Pages, or a folder
-served from your phone). There is no server and no sign-in. You prove who you are with **layers of identification**
-(passphrase → date of birth → favourite colour → tap pattern → …), and those answers *are* the encryption key.
+This repository is a **template for a personal password and secrets vault** that runs as a plain static website. There is no server
+to run and no account to sign in to. You prove who you are with a few **layers of identification** (for example a passphrase, a date,
+a colour and a tap pattern), and those answers are the encryption key. Everything is encrypted **in your browser** before it is stored.
 
-> **v1.2 status:** unlock, 78 built-in vault types + your own custom types, editor, search, folders, TOTP, generator, health report,
-> 11 themes, multi-database sync, backups, offline use, **re-keying**, and **template mode**: this repository is generic, and
-> everything personal lives in your own Firebase / Cloudflare accounts and one GitHub secret (`VAULT_PROFILE`).
-> See [Not built yet](#not-built-yet).
+You get your own copy, on your own free accounts. Nothing is shared with the template's author or with anyone else who uses it.
 
-## Using this as a template
-
-The repo contains **no personal data**. Your vault's "shape" (a random salt, which layer types you chose, your database URLs) is
-kept in a GitHub **secret** called `VAULT_PROFILE`, and a workflow injects it when it builds your site. Anyone can click
-**Use this template**, follow the steps below, and get their own vault on their own accounts. Nothing is shared between copies.
-
-> **Honest note:** `VAULT_PROFILE` is *not confidential*. The deployed page has to serve it to every visitor, so anyone can read it from
-> your site. The secret keeps it **out of the repository** (so the repo stays a clean template and your config isn't in git history),
-> not out of sight. That's fine: it holds no answers and no data. Your protection is your answers, never this file.
-> (If you're the template's owner: tick **Settings → General → Template repository** so others get the green *Use this template* button.)
+**You will need:** a GitHub account, a Google account (for Firebase, free tier), and about 15 minutes.
+Cloudflare is optional and only adds a second storage.
 
 ---
 
-## How it protects you (and what it can't)
+## What is private and what is public
 
-```
-answers ──► normalise ──► scrypt (64 MiB, memory-hard) ──► HKDF ─┬─► vault id   (where the ciphertext lives)
-                                                                 └─► AES-256-GCM key
-```
+| | What it contains | Who can see it |
+|---|---|---|
+| **Your vault data** (passwords, notes, 2FA secrets) | Everything you store | Stored only as **AES-256-GCM ciphertext** in your databases. Unreadable without your answers. |
+| **Your answers** (passphrase, date, colour…) | The key to everything | **Never stored anywhere.** Held in memory while you unlock, then cleared. |
+| **Your profile** | A random salt, the layer types, optional prompts, database URLs | **Public.** The page must load it to show the unlock screen. It holds no answers and no data. |
+| **This repository** | Generic code, no personal data | Public, and safe to be. |
 
-* The **identification layers are real cryptography**, not a login screen. Every answer feeds the key. A wrong answer anywhere
-  derives a different id and simply finds *nothing*. The page never says which layer was wrong.
-* The databases only ever hold **padded, compressed, AES-256-GCM ciphertext** under a 64-hex id that only your answers can derive.
-  Nothing in the repo, the page, or the databases identifies you or reveals sizes or contents.
-* The site is **public and inspectable** by design. It contains no secrets. Reading the code gives an attacker nothing.
-* **No third-party code**: no CDN scripts, no analytics, no fonts, no cookies. A strict Content-Security-Policy pins what runs and
-  where it may connect. A **code fingerprint** on the unlock screen changes if any file is altered.
-* Revisions are authenticated (a replayed or relabelled old record is rejected); every save keeps the previous copy; edits made
-  on several devices are **merged**, never overwritten; deletes propagate.
+Your profile lives in a GitHub **secret** called `VAULT_PROFILE`, which a workflow injects when it builds your site. That keeps it out of
+your repository, so the repo stays a clean template. It does **not** hide it from visitors to your site, and it doesn't need to.
 
-**Be honest about the limits**
-
-* **Your passphrase carries the weight.** A date of birth is ~14 bits; a colour from a list is ~4 bits; a 5-tap pattern ~17 bits.
-  They stop casual guessing but add little if the database ever leaks. Use a passphrase of **6–7 random words or more**
-  (the wizard can suggest one). If a database leaks, an attacker can attack the ciphertext offline; scrypt makes each guess expensive,
-  but it cannot rescue a guessable passphrase.
-* **There is no recovery.** Forget the answers, lose the vault. Keep the passphrase on paper somewhere safe.
-* A static page **cannot rate-limit** guesses. The "wait after 3 failures" timer is only a speed bump for a person at your keyboard.
-* Compromised device (malware, keylogger, hostile browser extension) beats everything. Keep your devices clean.
-* Public databases can be **spammed with junk** by strangers (rules can only check shape, not identity). That can't expose or delete
-  your data (deletes are blocked, junk is ignored and healed over), but it can use up free-tier quota. Set a budget alert.
+**Inspecting the page, the repo or the network traffic gives nobody your data or any admin access.** The Firebase and Cloudflare
+credentials used to *deploy* are GitHub secrets that never reach the website, and the app itself needs no service-account key.
 
 ---
 
-## Setup after you clone (about 15 minutes)
+## Quick start
 
-You need: a GitHub account, a Google account (Firebase, free tier). Cloudflare is optional (a second storage).
+### 1. Copy the template
 
-### 1 · Get your own copy
+Click **Use this template → Create a new repository**. (A public repo is fine: it contains nothing personal.) Keep the branch name `main`.
 
-On GitHub click **Use this template → Create a new repository** (a **public** repo is fine and needed for free Pages on most plans;
-it contains nothing personal). Or fork it. Keep the default branch name `main`.
+### 2. Create a Firebase Realtime Database
 
-### 2 · Make a database (Firebase, free tier)
+1. [console.firebase.google.com](https://console.firebase.google.com) → **Add project** (Analytics off).
+2. **Build → Realtime Database → Create database** (any region, *locked mode*).
+3. Open the **Rules** tab, paste the contents of [`firebase/database.rules.json`](firebase/database.rules.json), and **Publish**.
+4. Copy the database URL (it ends in `firebaseio.com` or `firebasedatabase.app`). You'll need it in step 5.
 
-1. [console.firebase.google.com](https://console.firebase.google.com) → *Add project* (turn Analytics off).
-2. *Build → Realtime Database → Create database* (any region, start in locked mode).
-3. Open the **Rules** tab, paste the contents of `firebase/database.rules.json`, **Publish**.
-4. Copy the database URL (ends in `firebaseio.com` or `firebasedatabase.app`). You'll paste it into the wizard.
+> The rules are what protect the database: no listing, no deleting, and every record must sit under a 64-hex id that only your answers can
+> derive. Do not skip them.
 
-**You don't need a service-account key** for any of this: the page uses locked-down public rules and everything stored is ciphertext.
+### 3. (Optional, recommended) Add a second storage
 
-### 3 · (Optional) A second, independent copy
-
-Every save is written to all storages, so a second one means an outage or leak at one provider can't lose you. Pick any:
+Every save is written to **all** storages, so a second one protects you if one provider has an outage or a leak. Choose any:
 
 * **A second Firebase project**: repeat step 2.
-* **Cloud Firestore**: rules in `firebase/firestore.rules`; the wizard asks for project id + web API key; fine for vaults under ~350 KB.
-* **Cloudflare Worker + KV** (the free plan is plenty):
-  1. `npx wrangler kv namespace create VAULT` and note the namespace **id** (or create it in the dashboard: *Workers & Pages → KV*).
-  2. Create an API token (*My Profile → API Tokens → Create Token → "Edit Cloudflare Workers" template*, plus *Workers KV Storage: Edit*)
-     and note your **Account ID** (right side of the *Workers & Pages* overview).
-  3. In your repo add the secrets/variables in the table below, then run **Actions → Deploy Cloudflare Worker (optional) → Run workflow**.
-  4. Your Worker URL (`https://vault-store.<you>.workers.dev`) goes into the wizard as an *HTTP* storage.
-  Prefer the command line? Edit `cloudflare/wrangler.toml` locally (KV id, `ALLOWED_ORIGINS`) and run `npx wrangler deploy` from `cloudflare/`.
+* **Cloud Firestore**: rules in [`firebase/firestore.rules`](firebase/firestore.rules). The wizard asks for the project id and web API key. Fine for vaults under about 350 KB.
+* **Cloudflare Worker + KV** (free plan is plenty):
+  1. Create a KV namespace: `npx wrangler kv namespace create VAULT`, and note its **id**.
+  2. Create an API token with *Workers Scripts: Edit* and *Workers KV Storage: Edit*, and note your **Account ID**.
+  3. In your repo, add the secrets and variables from the [table below](#secrets-and-variables).
+  4. **Actions → Deploy Cloudflare Worker (optional) → Run workflow.**
+  5. Your Worker URL (`https://vault-store.<you>.workers.dev`) is entered in the wizard as an *HTTP* storage.
 
-### 4 · Turn on GitHub Pages (from Actions)
+### 4. Turn on GitHub Pages
 
-Repo → **Settings → Pages → Build and deployment → Source: GitHub Actions**. Then **Actions → Deploy vault → Run workflow**
-(it also runs on every push to `main`). Your site appears at `https://<you>.github.io/<repo>/`. The run's summary shows the **code fingerprint**.
+Repo → **Settings → Pages → Build and deployment → Source: GitHub Actions**.
+Then **Actions → Deploy vault → Run workflow**. Your site appears at `https://<you>.github.io/<repo>/`.
 
-At this point there's no `VAULT_PROFILE` yet, so the site is in **setup mode** and shows the setup wizard.
+Until you add your profile (next step), the site is in **setup mode** and shows the setup wizard.
 
-### 5 · Create your vault and store the profile secret
+### 5. Create your vault
 
-Open your site → **Create my vault**. Choose layers, set and confirm the answers, add your database URL(s), pick the key-stretching
-strength (**Balanced** is fine; try *Test speed* on your slowest phone). The wizard ends with a one-line **profile** and a *Copy profile* button.
+Open your site → **Create my vault**.
 
-Then: repo → **Settings → Secrets and variables → Actions → New repository secret** → name **`VAULT_PROFILE`**, paste, save.
-Run **Deploy vault** again. Now **any device** that opens the site goes straight to unlock, and the Content-Security-Policy is
-**pinned to exactly your database hosts** (no wildcards). The unlock screen still allows *Import profile* if you ever need it.
+* Pick your layers and set the answers. **Use a long random passphrase (6–7 random words or more).** It carries the real strength; see [Be honest about the limits](#be-honest-about-the-limits).
+* Add your database URL(s).
+* Choose key-stretching strength. *Balanced* is fine; use *Test speed* on your slowest device.
 
-### 6 · Note your code fingerprint
+The wizard ends by showing your **profile** as one line of JSON, with a **Copy profile** button.
 
-Write down the short fingerprint on the unlock screen (the deploy summary prints the same value). If the page ever shows a different one
-and you didn't deploy, treat the hosting account as compromised. `node tools/fingerprint.mjs` re-checks the repo files.
+### 6. Save the profile as a secret and redeploy
+
+Repo → **Settings → Secrets and variables → Actions → New repository secret**
+Name: **`VAULT_PROFILE`**  ·  Value: the copied profile  → save.
+
+Run **Deploy vault** again. From now on every device that opens your site goes straight to unlock, and the site's Content-Security-Policy is
+**pinned to exactly your database hosts**.
+
+### 7. Write down your code fingerprint
+
+The unlock screen shows a short code fingerprint, and the deploy run's summary prints the same value. Note it. If the page ever shows a
+different one and you did not deploy, someone has changed the code, so treat your hosting account as compromised.
 
 ---
 
-## Secrets and variables reference
+## Secrets and variables
 
 Set under **Settings → Secrets and variables → Actions** (*Secrets* tab for secrets, *Variables* tab for variables).
 
 | Name | Kind | Needed for | Where to get it |
 |---|---|---|---|
-| `VAULT_PROFILE` | secret | your personalised site (**required** after the wizard) | wizard → *Copy profile*, or *Settings → Data → Copy profile* |
-| `CLOUDFLARE_API_TOKEN` | secret | Worker deploy (optional) | Cloudflare → My Profile → API Tokens (Workers Scripts: Edit, Workers KV Storage: Edit) |
+| `VAULT_PROFILE` | secret | Your personalised site (**required** after step 5) | Setup wizard → *Copy profile*, or *Settings → Data → Copy profile* |
+| `CLOUDFLARE_API_TOKEN` | secret | Worker deploy (optional) | Cloudflare → My Profile → API Tokens |
 | `CLOUDFLARE_ACCOUNT_ID` | secret | Worker deploy (optional) | Cloudflare → Workers & Pages overview |
 | `CLOUDFLARE_KV_NAMESPACE_ID` | variable | Worker deploy (optional) | `npx wrangler kv namespace create VAULT` |
-| `ALLOWED_ORIGINS` | variable | Worker deploy (optional) | your site origin, e.g. `https://you.github.io` (no path, no trailing slash; comma-separate several) |
-| `FIREBASE_SERVICE_ACCOUNT` | secret | *Publish Firebase rules* workflow (optional, untested) | Firebase → Project settings → Service accounts → Generate key (paste the whole JSON) |
+| `ALLOWED_ORIGINS` | variable | Worker deploy (optional) | Your site origin, e.g. `https://you.github.io` (no path, no trailing slash; comma-separate several) |
+| `FIREBASE_SERVICE_ACCOUNT` | secret | "Publish Firebase rules" workflow (optional, experimental) | Firebase → Project settings → Service accounts → Generate key |
 | `FIREBASE_PROJECT_ID` | variable | same | Firebase → Project settings |
 
-You never *need* the last two rows: pasting the rules in the console (step 2) does the same job without any secret.
-
-If your host mangles the JSON (quotes, newlines), store the profile base64-encoded as `VAULT_PROFILE_B64` and the build accepts that too
-(`base64 -w0 profile.json` on Linux/Termux).
-
-## Alternative: Cloudflare Pages instead of GitHub Pages
-
-*Workers & Pages → Create → Pages → Connect to Git* → pick your repo, then:
-
-* **Build command:** `node tools/build.mjs`   **Build output directory:** `dist`
-* **Environment variables** (Settings → Variables and secrets): `NODE_VERSION` = `22`, and `VAULT_PROFILE` = your profile (type **Secret**).
-
-`_headers` is copied into `dist` so Cloudflare adds the hardened response headers. After changing `VAULT_PROFILE`, trigger a new deployment.
-Remember to add your `*.pages.dev` origin to `ALLOWED_ORIGINS` if you use the Worker.
-
-## Run it on your own phone or PC (no hosting)
-
-Termux (`pkg install git nodejs python`), Windows (Node + Python) or anything with Node:
-
-```
-git clone https://github.com/<you>/<repo>.git && cd <repo>
-# save your profile JSON as profile.json (it's gitignored), then:
-node tools/build.mjs            # builds ./dist with your profile injected and the CSP pinned
-cd dist && python3 -m http.server 8080      # Windows: py -m http.server 8080
-```
-
-Open `http://localhost:8080` (`localhost` counts as a secure context, which the crypto needs). Without a `profile.json` you
-get setup mode, or just use **Import profile** on the welcome screen. It's stored in the browser on that device.
-
-## Changing things later
-
-* **Added or changed a storage, or re-keyed?** Copy the new profile (*Settings → Storage* or *Data → Copy profile*), update the
-  `VAULT_PROFILE` secret, re-run **Deploy vault**.
-* **Not using GitHub Actions?** The wizard also offers a ready-made `js/config.js` (under *Not using GitHub Actions?*). Drop it in
-  place of the repo's one, run `node tools/pin-csp.mjs` to pin the CSP to your hosts, and deploy the folder however you like.
-  (That puts your profile in the repo, which is fine for a private repo but defeats template mode.)
-* **Custom domain** for a database or Worker: it must appear in `connect-src`. Pinning derives it from your profile automatically.
-* **Pull upstream improvements** into your copy: add the template as a remote and merge, or re-copy the changed files. Your secrets
-  and vault are untouched because none of them are in the repo.
+You never *need* the last two: pasting the rules in the Firebase console (step 2) does the same job without any secret.
+If your host mangles the JSON, store it base64-encoded as `VAULT_PROFILE_B64` instead (`base64 -w0 profile.json`).
 
 ---
 
-## If files get deleted on a phone or PC
+## Other ways to host it
 
-The code holds no secrets, so just re-download the repo from GitHub. Your data lives in the databases (and optionally a sealed
-backup). Open the page, enter your answers, and it pulls everything back. You can also restore a **sealed backup file**:
-unlock screen → *More → Restore from backup file*.
+**Cloudflare Pages:** *Workers & Pages → Create → Pages → Connect to Git*, choose your repo, then
+build command `node tools/build.mjs`, output directory `dist`, and environment variables `NODE_VERSION=22` and `VAULT_PROFILE` (type *Secret*).
+Add your `*.pages.dev` address to `ALLOWED_ORIGINS` if you use the Worker.
 
-> Don't commit sealed backups to a **public** repo: they'd be a permanent target for offline guessing you can never revoke.
-> Keep them in a private place (cloud drive, email to yourself, USB).
+**On your own phone or PC (no hosting):** with Node and Python installed (Termux: `pkg install git nodejs python`):
 
-`node tools/vaultctl.mjs pull rtdb <db-url> <vault-id>` / `push …` backs up and restores the sealed record from Termux or Windows
-(vault id: *Settings → Data*).
+```
+git clone https://github.com/<you>/<repo>.git && cd <repo>
+# save your profile JSON as profile.json (it is gitignored), then:
+node tools/build.mjs                      # builds ./dist with your profile injected
+cd dist && python3 -m http.server 8080    # Windows: py -m http.server 8080
+```
 
-## Changing your answers (re-key)
+Open `http://localhost:8080`. Or skip the build and use **Import profile** on the welcome screen.
 
-*Settings → Security → Change answers / layers.* You confirm your **current** answers, choose a new set of layers, set and confirm
-the new answers, and the whole vault is re-encrypted under a fresh salt and key, then saved to every storage. The old copy keeps
-working until you press **Retire the old copy**, which overwrites it with an unreadable record. Do that only after your other
-devices have the new profile (the screen gives you the new profile JSON: update the `VAULT_PROFILE` secret and redeploy; on each other device use *More → Forget profile* and
-*Settings → Data → Wipe this device's copy*). Downloaded backup files made before the change still open with the *old* answers, so
-delete them.
-
-## Custom types
-
-*Settings → Types → New type.* Name it, pick an icon and category, and add fields of any kind (text, hidden, link, phone, date,
-number, multi-line, PIN, 2FA code, pick-from-list). You can also start from any built-in type and tweak it.
+---
 
 ## Everyday use
 
-`/` search · `n` new item · `Esc` back. Secrets are masked, revealed briefly, copied with **auto-clearing clipboard**.
-Auto-lock on idle and when the tab/app is hidden. Look and security preferences live **inside** the encrypted vault and follow you
-across devices. Import CSV from KeePassXC / Bitwarden / Chrome; export CSV (plain text! delete it after use).
+* **Search** with `/`, **new item** with `n`, **back** with `Esc`.
+* 78 built-in vault types in 9 categories (logins, cards, banks, Wi-Fi, API keys, crypto seeds, IDs, servers and more), plus **your own custom types**.
+* Secrets are masked, revealed briefly, and copied with an **auto-clearing clipboard**. Auto-lock on idle and when the tab is hidden.
+* Built-in **2FA code** generator (TOTP), password generator and **health report** (weak, reused, old and expiring items).
+* Import CSV from KeePassXC, Bitwarden or Chrome; export CSV (it is plain text, so delete it after use).
+* 11 themes and many appearance options. Preferences are stored *inside* the encrypted vault and follow you across devices.
+* Works offline. Edits made on several devices are **merged**, not overwritten.
 
-## Develop / test
+## Changing things later
 
-```
-node --test tests/*.test.mjs                                  # crypto (RFC vectors), model, storage, worker, rules
-NODE_PATH=/opt/npm-tools/node_modules node tests/e2e.cjs     # real-browser end-to-end (needs playwright)
-node tools/fingerprint.mjs                                    # code fingerprint of the repo files
-node tools/build.mjs                                          # build ./dist (reads VAULT_PROFILE or profile.json)
-```
+* **Changed answers or layers** (*Settings → Security → Change answers / layers*), **or added a storage?** Copy the new profile, update the `VAULT_PROFILE` secret, re-run **Deploy vault**.
+  After a re-key, press **Retire the old copy** only once your other devices have the new profile.
+* **Deleted the site files from a device?** Re-download the repo. Your data lives in the databases, so open the site and enter your answers.
+* **Sealed backup:** *Settings → Data* downloads an encrypted backup file. Restore it from the unlock screen (*More → Restore from backup file*).
+  Keep backups somewhere private. Do not commit them to a public repo.
+* **Updating the template code:** add the template as a git remote and merge, or copy over the changed files. Your secrets and your data are not in the repo, so nothing of yours is affected.
 
-## Licence
+---
 
-No licence file is included. If you publish this as a template, add one (MIT or Apache-2.0 are the usual choices) so others know
-they may reuse it.
+## Be honest about the limits
 
-## Not built yet
+* **Your passphrase carries the weight.** A date of birth is about 14 bits and a colour from a list about 4, so extra layers help against casual guessing but add little if a database ever leaks. A passphrase of **6–7 random words or more** is what makes offline guessing impractical.
+* **There is no recovery.** Forget the answers and the vault is gone. Keep your passphrase on paper somewhere safe.
+* **A static site cannot rate-limit guessing.** The "wait after 3 failures" delay is only a speed bump for someone at your keyboard. Slow key-stretching (scrypt) is the real cost to an attacker.
+* **A compromised device beats everything:** malware, a keylogger or a hostile browser extension can read what you type. Keep your devices clean.
+* **Public databases can be spammed with junk** by strangers. That cannot expose or delete your real data, but it can use up free-tier quota. Set a budget alert in Firebase.
+* **The profile is not confidential** (see the table at the top). Layer prompts such as "Favourite colour" are visible to anyone who opens the page. Use the wizard's *stealth* option to show only "Layer 1, Layer 2…".
+* **This has not had an independent security audit.** It uses only the browser's built-in Web Crypto plus a self-contained, test-vector-verified scrypt, and has no third-party code. Still, review it yourself before trusting it with anything critical.
+* The GitHub Actions workflows are provided as-is. The "Publish Firebase rules" workflow in particular is optional and experimental.
 
-Bulk actions (multi-select move/delete), drag-and-drop ordering, an import path for KeePass `.kdbx` files (CSV works today),
-and end-to-end shared vaults between different people. Ideas welcome.
+## Questions
+
+**Can the template's author, GitHub, Firebase or Cloudflare read my data?** They can store and serve the ciphertext, but they cannot decrypt it. The key exists only in your browser while you are unlocked.
+
+**Do I need a Firebase service-account key?** No. The app uses locked-down public rules and only ever stores ciphertext. If you hold such a key for other reasons, store it *inside* the vault.
+
+**Why is my profile public if it is "secret"?** The deployed page has to load it. The secret exists so the *repository* stays generic and reusable, not to hide the profile from visitors.
+
+**Can I use this with more than one vault or person?** Each profile defines one vault. Several people can each use their own copy of the template. Sharing one vault between people is not supported.
+
+**Is a licence included?** Check the repository's `LICENSE` file. If there is none, ask the repository owner before reusing the code.
