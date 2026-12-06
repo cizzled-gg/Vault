@@ -1,0 +1,11 @@
+name = "vault-store"
+main = "worker.js"
+compatibility_date = "2026-01-01"
+
+[[kv_namespaces]]
+binding = "VAULT"
+id = "REPLACE_WITH_YOUR_KV_NAMESPACE_ID"
+
+[vars]
+# Exact origins your vault page is served from (comma-separated, no trailing slash).
+ALLOWED_ORIGINS = "https://YOURNAME.github.io,https://YOUR-PROJECT.pages.dev"

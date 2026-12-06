@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<!--
+  Strict CSP: only this origin's own scripts run, nothing inline, no third-party code.
+  connect-src lists the database hosts the page may talk to. If you use a custom domain for a Worker or database,
+  add it here (and in _headers). Tighten the wildcards to your exact hosts once you know them.
+-->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://*.firebaseio.com https://*.firebasedatabase.app https://firestore.googleapis.com https://*.workers.dev https://*.pages.dev; worker-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex, nofollow, noarchive">
+<meta name="color-scheme" content="dark light">
+<meta name="theme-color" content="#0a0a1c">
+<title>Vault</title>
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<div id="app" aria-live="polite"></div>
+<noscript><p class="noscript">This vault needs JavaScript. It is a static page and sends nothing anywhere unencrypted.</p></noscript>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

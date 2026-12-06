@@ -1,0 +1,34 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "vault": {
+      "$id": {
+        ".read": "$id.matches(/^[0-9a-f]{64}$/)",
+        ".write": "$id.matches(/^[0-9a-f]{64}$/) && newData.exists()",
+        ".validate": "newData.hasChildren(['cur'])",
+        "cur": {
+          ".validate": "newData.hasChildren(['v','rev','ts','iv','ct'])",
+          "v":   { ".validate": "newData.val() == 1" },
+          "rev": { ".validate": "newData.isNumber() && newData.val() >= 0" },
+          "z":   { ".validate": "newData.isNumber()" },
+          "ts":  { ".validate": "newData.isNumber()" },
+          "iv":  { ".validate": "newData.isString() && newData.val().length == 16" },
+          "ct":  { ".validate": "newData.isString() && newData.val().length < 3000000" },
+          "$other": { ".validate": false }
+        },
+        "prev": {
+          ".validate": "newData.hasChildren(['v','rev','ts','iv','ct'])",
+          "v":   { ".validate": "newData.val() == 1" },
+          "rev": { ".validate": "newData.isNumber() && newData.val() >= 0" },
+          "z":   { ".validate": "newData.isNumber()" },
+          "ts":  { ".validate": "newData.isNumber()" },
+          "iv":  { ".validate": "newData.isString() && newData.val().length == 16" },
+          "ct":  { ".validate": "newData.isString() && newData.val().length < 3000000" },
+          "$other": { ".validate": false }
+        },
+        "$other": { ".validate": false }
+      }
+    }
+  }
+}

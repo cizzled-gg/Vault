@@ -1,0 +1,26 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // One document per vault, addressed by a 64-hex id that only you can derive.
+    // The collection cannot be listed, existing documents cannot be deleted, and the shape is locked.
+    // NOTE: a Firestore document is limited to ~1 MiB total, and `cur` + `prev` share it, so each is capped
+    // at 480,000 characters (about 350 KB of vault data). Use Realtime Database as primary for big vaults.
+    match /vault/{id} {
+      allow get: if id.matches('^[0-9a-f]{64}$');
+      allow list: if false;
+      allow delete: if false;
+      allow create, update: if id.matches('^[0-9a-f]{64}$')
+        && request.resource.data.keys().hasOnly(['cur', 'prev'])
+        && request.resource.data.keys().hasAll(['cur'])
+        && request.resource.data.cur is string
+        && request.resource.data.cur.size() < 480000
+        && (!('prev' in request.resource.data)
+            || (request.resource.data.prev is string && request.resource.data.prev.size() < 480000));
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
